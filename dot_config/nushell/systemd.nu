@@ -31,8 +31,24 @@ export def write_user_service [ name: string, user_systemd_config: record ] {
     log info $"To enable and run on login: systemctl --user enable --now ($name).service"
 }
 
+export def write_user_environment [ name: string, user_environment: record ] {
+    let userEnvironmentDir = [ $env.HOME, .config, environment.d ] | path join
+    mkdir $userEnvironmentDir
+    let userEnvironmentPath = [ $userEnvironmentDir, $"($name).conf" ] | path join
+
+    $user_environment | items {|k, v|
+        $"($k)=($v)"
+    } | save -f $userEnvironmentPath
+
+    log info $"wrote ($userEnvironmentPath)"
+    ^systemctl --user daemon-reload
+
+    # Reload env into current nu session
+    load-env $user_environment
+}
+
 def "to ini" [] {
     transpose section data | each { |row|
-        $"[($row.section)]\n" + ($row.data | transpose k v | each { |kv| $"($kv.k)=($kv.v)" } | str join "\n")
+        $"[($row.section)]\n" + ($row.data | transpose k v | each { |kv| $"($kv.k | str trim --right --char '_')=($kv.v)" } | str join "\n")
     } | str join "\n\n"
 }
